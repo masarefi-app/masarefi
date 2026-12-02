@@ -70,7 +70,7 @@ textarea{min-height:90px;direction:ltr;font-size:13px}
 
 <h2>نسخة احتياطية</h2>
 <div class="sm">البيانات محفوظة على هالتلفون بس. إذا مسحت بيانات المتصفح أو حذفت التطبيق بتضيع. انسخ النص تحت واحفظه (مثلًا بملاحظات) كنسخة احتياطية.</div>
-<div style="display:flex;gap:8px;margin:10px 0"><button class="btn2" id="shr" type="button">شارك / احفظ النسخة</button><button class="btn2" id="exp" type="button">اعرض النسخة</button><button class="btn2" id="imp" type="button">استرجع من النص</button></div>
+<div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><button class="btn2" id="wa" type="button">ابعت ع واتساب</button><button class="btn2" id="tg" type="button">ابعت ع تلغرام</button><button class="btn2" id="fl" type="button">نزّل كملف</button><button class="btn2" id="shr" type="button">شارك / احفظ النسخة</button><button class="btn2" id="exp" type="button">اعرض النسخة</button><button class="btn2" id="imp" type="button">استرجع من النص</button></div>
 <textarea id="bk" placeholder="النسخة الاحتياطية بتظهر هون"></textarea>
 <div id="bkst" class="sm"></div>
 </main>
@@ -140,6 +140,21 @@ $('shr').addEventListener('click',function(){
   }
   if(navigator.share){navigator.share({title:'نسخة مصاريفي',text:t}).then(function(){$('bkst').textContent=mem.length+' قيد. تمت المشاركة.'},function(e){if(e&&e.name==='AbortError')return;fb()})}else{fb()}
 });
+$('fl').addEventListener('click',function(){
+  var t=JSON.stringify(mem);$('bk').value=t;
+  var d=new Date().toISOString().slice(0,10);
+  try{var b=new Blob([t],{type:'application/json'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='masarefi-'+d+'.json';document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(u)},4000);$('bkst').textContent=mem.length+' قيد. نزل الملف. لترجع: افتحه وانسخ النص والصقه بالمربع.'}catch(e){$('bkst').textContent='ما زبط الملف. استعمل زر اعرض النسخة.'}
+});
+function sendTo(kind){
+  var t=JSON.stringify(mem);$('bk').value=t;
+  var q=encodeURIComponent(t);
+  if(q.length>6000){$('bkst').textContent='النسخة كبيرة ع الرابط. استعمل زر نزّل كملف أو شارك.';return}
+  var u=kind==='wa'?'https://wa.me/?text='+q:'https://t.me/share/url?url=%20&text='+q;
+  $('bkst').textContent=mem.length+' قيد. بيفتح '+(kind==='wa'?'واتساب':'تلغرام')+' (بدك نت). اختار محادثة وابعت.';
+  var w=window.open(u,'_blank','noopener');if(!w)location.href=u;
+}
+$('wa').addEventListener('click',function(){sendTo('wa')});
+$('tg').addEventListener('click',function(){sendTo('tg')});
 $('exp').addEventListener('click',function(){$('bk').value=JSON.stringify(mem);$('bkst').textContent=mem.length+' قيد. انسخ النص كله.'});
 $('imp').addEventListener('click',function(){
   try{var d=JSON.parse($('bk').value);if(!Array.isArray(d))throw 0;
