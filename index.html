@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مصاريفي">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>مصاريفي</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,system-ui,"Segoe UI",Tahoma,sans-serif;background:#fff;color:#251f21;font-size:16px;line-height:1.5;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:640px;margin:0 auto;padding:20px 18px 60px}
+h1{font-size:28px;margin:6px 0 14px;font-weight:600}
+h2{font-size:18px;margin:26px 0 10px;font-weight:600}
+.card{background:#f7f4f2;border-radius:14px;padding:14px}
+label{display:block;font-size:13px;color:#585254;margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;padding:12px;border:1px solid #d9d4d1;border-radius:10px;background:#fff;color:inherit}
+input[type=number]{direction:ltr;text-align:right;font-size:20px}
+.seg{display:flex;gap:8px}
+.seg button,.chip{flex:1;font:inherit;padding:12px;border:1px solid #d9d4d1;border-radius:10px;background:#fff;color:#251f21;min-height:44px}
+.seg button.on,.chip.on{background:#251f21;color:#fff;border-color:#251f21}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{flex:none;padding:8px 14px;min-height:40px}
+.go{width:100%;margin-top:14px;font:inherit;font-weight:600;padding:14px;border:0;border-radius:12px;background:#73a89a;color:#fff;min-height:48px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #eae9ea;align-items:center}
+.row .t{font-weight:600}.row .d{font-size:13px;color:#585254}
+.amt{font-weight:600;white-space:nowrap;direction:ltr}
+.del{border:0;background:none;color:#ed313e;font:inherit;padding:8px;min-height:44px}
+.tot{display:flex;justify-content:space-between;padding:8px 0}
+.sm{font-size:13px;color:#585254}
+.btn2{font:inherit;padding:10px 14px;border:1px solid #d9d4d1;border-radius:10px;background:#fff;min-height:44px}
+textarea{min-height:90px;direction:ltr;font-size:13px}
+#status{font-size:13px;color:#585254;margin-top:8px}
+.warn{color:#ed313e}
+</style>
+</head>
+<body>
+<main>
+<h1>مصاريفي</h1>
+<div class="card">
+  <label for="amount">المبلغ</label>
+  <input id="amount" type="number" inputmode="decimal" placeholder="0" step="any" min="0">
+  <label>العملة</label>
+  <div class="seg" id="cur"><button type="button" data-v="USD" class="on">دولار $</button><button type="button" data-v="LBP">ليرة ل.ل</button></div>
+  <label>التصنيف</label>
+  <div class="chips" id="cats"></div>
+  <label for="date">التاريخ</label>
+  <input id="date" type="date">
+  <label for="note">ملاحظة (اختياري)</label>
+  <input id="note" type="text" placeholder="مثل: قهوة">
+  <button class="go" id="add" type="button">إضافة المصروف</button>
+  <div id="status" role="status"></div>
+</div>
+
+<h2>المجاميع</h2>
+<div class="card" id="totals"></div>
+<div class="sm" style="margin-top:6px">المجاميع محسوبة تلقائيًا من القيود المخزّنة على هالتلفون. الدولار والليرة منفصلين.</div>
+
+<h2>المصاريف</h2>
+<div id="list"></div>
+
+<h2>نسخة احتياطية</h2>
+<div class="sm">البيانات محفوظة على هالتلفون بس. إذا مسحت بيانات المتصفح أو حذفت التطبيق بتضيع. انسخ النص تحت واحفظه (مثلًا بملاحظات) كنسخة احتياطية.</div>
+<div style="display:flex;gap:8px;margin:10px 0"><button class="btn2" id="exp" type="button">اعرض النسخة</button><button class="btn2" id="imp" type="button">استرجع من النص</button></div>
+<textarea id="bk" placeholder="النسخة الاحتياطية بتظهر هون"></textarea>
+<div id="bkst" class="sm"></div>
+</main>
+<script>
+(function(){
+var KEY='masarefi.v1';
+var CATS=['طعام','مواصلات','فواتير','بيت','صحة','ولاد','تسوق','غير ذلك'];
+var cur='USD',cat=CATS[0],mem=[],canSave=true;
+function $(i){return document.getElementById(i)}
+function load(){try{var s=localStorage.getItem(KEY);return s?JSON.parse(s):[]}catch(e){canSave=false;return []}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(mem));return true}catch(e){canSave=false;return false}}
+function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function fmt(n,c){var s=Number(n).toLocaleString('en-US',{maximumFractionDigits:c==='USD'?2:0});return c==='USD'?'$'+s:s+' ل.ل'}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+var MONTHS=['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
+function dlabel(d){var p=d.split('-');return +p[2]+' '+MONTHS[+p[1]-1]+' '+p[0]}
+function sum(f){var r={USD:0,LBP:0};mem.forEach(function(e){if(f(e))r[e.cur]+=e.amt});return r}
+function render(){
+  var t=today(),m=t.slice(0,7);
+  var a=sum(function(e){return e.date===t}),b=sum(function(e){return e.date.slice(0,7)===m}),c=sum(function(){return true});
+  function line(l,x){return '<div class="tot"><span>'+l+'</span><span class="amt">'+fmt(x.USD,'USD')+' &nbsp;|&nbsp; '+fmt(x.LBP,'LBP')+'</span></div>'}
+  $('totals').innerHTML=line('اليوم',a)+line('هالشهر ('+MONTHS[+m.slice(5)-1]+')',b)+line('الكل',c);
+  var L=mem.slice().sort(function(x,y){return y.date<x.date?-1:y.date>x.date?1:y.id-x.id});
+  if(!L.length){$('list').innerHTML='<div class="sm">ما في مصاريف مسجّلة بعد.</div>';return}
+  var h='',last='';
+  L.forEach(function(e){
+    if(e.date!==last){h+='<div class="sm" style="margin-top:14px">'+dlabel(e.date)+'</div>';last=e.date}
+    h+='<div class="row"><div><div class="t">'+esc(e.cat)+(e.note?' · '+esc(e.note):'')+'</div></div><div style="display:flex;align-items:center;gap:4px"><span class="amt">'+fmt(e.amt,e.cur)+'</span><button class="del" data-id="'+e.id+'" type="button" aria-label="حذف">حذف</button></div></div>';
+  });
+  $('list').innerHTML=h;
+}
+function chips(){$('cats').innerHTML=CATS.map(function(c){return '<button type="button" class="chip'+(c===cat?' on':'')+'" data-c="'+c+'">'+c+'</button>'}).join('')}
+$('cats').addEventListener('click',function(e){var c=e.target.getAttribute('data-c');if(c){cat=c;chips()}});
+$('cur').addEventListener('click',function(e){var v=e.target.getAttribute('data-v');if(!v)return;cur=v;[].forEach.call($('cur').children,function(b){b.className=b.getAttribute('data-v')===v?'on':''})});
+$('add').addEventListener('click',function(){
+  var amt=parseFloat($('amount').value);
+  if(!(amt>0)){$('status').className='warn';$('status').textContent='اكتب مبلغ أكبر من صفر.';return}
+  var date=$('date').value||today();
+  mem.push({id:Date.now(),amt:amt,cur:cur,cat:cat,date:date,note:$('note').value.trim()});
+  if(save()){$('status').className='';$('status').textContent='انحفظ: '+fmt(amt,cur)+' · '+cat;$('amount').value='';$('note').value=''}
+  else{$('status').className='warn';$('status').textContent='ما قدرت احفظ على هالتلفون. القيد موجود بس لحد ما تسكّر الصفحة.'}
+  render();
+});
+$('list').addEventListener('click',function(e){
+  var id=e.target.getAttribute('data-id');if(!id)return;
+  if(e.target.getAttribute('data-sure')!==id){e.target.setAttribute('data-sure',id);e.target.textContent='متأكد؟ اضغط مرة تانية';return}
+  mem=mem.filter(function(x){return String(x.id)!==id});save();render();
+});
+$('exp').addEventListener('click',function(){$('bk').value=JSON.stringify(mem);$('bkst').textContent=mem.length+' قيد. انسخ النص كله.'});
+$('imp').addEventListener('click',function(){
+  try{var d=JSON.parse($('bk').value);if(!Array.isArray(d))throw 0;
+    d.forEach(function(x){if(!(x.amt>0)||(x.cur!=='USD'&&x.cur!=='LBP')||!/^\d{4}-\d\d-\d\d$/.test(x.date))throw 0});
+    var ids={};mem.forEach(function(x){ids[x.id]=1});var n=0;
+    d.forEach(function(x){if(!ids[x.id]){mem.push({id:x.id,amt:x.amt,cur:x.cur,cat:String(x.cat||''),date:x.date,note:String(x.note||'')});n++}});
+    save();render();$('bkst').textContent='انضاف '+n+' قيد.'}
+  catch(e){$('bkst').textContent='النص مش صالح، ما تغيّر شي.'}
+});
+mem=load();$('date').value=today();chips();render();
+if(!canSave){$('status').className='warn';$('status').textContent='التخزين مش شغّال بهالمتصفح، فالقيود ما رح تنحفظ.'}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){})}
+})();
+</script>
+</body>
+</html>
