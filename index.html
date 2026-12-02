@@ -70,7 +70,7 @@ textarea{min-height:90px;direction:ltr;font-size:13px}
 
 <h2>نسخة احتياطية</h2>
 <div class="sm">البيانات محفوظة على هالتلفون بس. إذا مسحت بيانات المتصفح أو حذفت التطبيق بتضيع. انسخ النص تحت واحفظه (مثلًا بملاحظات) كنسخة احتياطية.</div>
-<div style="display:flex;gap:8px;margin:10px 0"><button class="btn2" id="exp" type="button">اعرض النسخة</button><button class="btn2" id="imp" type="button">استرجع من النص</button></div>
+<div style="display:flex;gap:8px;margin:10px 0"><button class="btn2" id="shr" type="button">شارك / احفظ النسخة</button><button class="btn2" id="exp" type="button">اعرض النسخة</button><button class="btn2" id="imp" type="button">استرجع من النص</button></div>
 <textarea id="bk" placeholder="النسخة الاحتياطية بتظهر هون"></textarea>
 <div id="bkst" class="sm"></div>
 </main>
@@ -130,6 +130,15 @@ $('list').addEventListener('click',function(e){
   var id=e.target.getAttribute('data-id');if(!id)return;
   if(e.target.getAttribute('data-sure')!==id){e.target.setAttribute('data-sure',id);e.target.textContent='متأكد؟ اضغط مرة تانية';return}
   mem=mem.filter(function(x){return String(x.id)!==id});save();render();
+});
+$('shr').addEventListener('click',function(){
+  var t=JSON.stringify(mem);$('bk').value=t;
+  function fb(){
+    var ok=false;
+    try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){$('bkst').textContent=mem.length+' قيد. انسخ النص. الصقه بالملاحظات.'},function(){$('bk').select();$('bkst').textContent=mem.length+' قيد. انسخ النص يدويًا.'});ok=true}}catch(e){}
+    if(!ok){$('bk').focus();$('bk').select();try{ok=document.execCommand('copy')}catch(e){}$('bkst').textContent=ok?mem.length+' قيد. انسخ النص. الصقه بالملاحظات.':mem.length+' قيد. انسخ النص كله يدويًا.'}
+  }
+  if(navigator.share){navigator.share({title:'نسخة مصاريفي',text:t}).then(function(){$('bkst').textContent=mem.length+' قيد. تمت المشاركة.'},function(e){if(e&&e.name==='AbortError')return;fb()})}else{fb()}
 });
 $('exp').addEventListener('click',function(){$('bk').value=JSON.stringify(mem);$('bkst').textContent=mem.length+' قيد. انسخ النص كله.'});
 $('imp').addEventListener('click',function(){
